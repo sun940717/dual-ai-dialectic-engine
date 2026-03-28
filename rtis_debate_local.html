@@ -1,0 +1,1978 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RTIS · Dialectic Engine</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,600;1,400&family=Playfair+Display:wght@400;700;900&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap');
+
+:root {
+  --bg:       #0d0f14;
+  --bg1:      #12151d;
+  --bg2:      #181c27;
+  --bg3:      #1e2333;
+  --line:     #252b3b;
+  --line2:    #2e3548;
+  --text:     #d8dce8;
+  --text2:    #8b93aa;
+  --text3:    #4a5168;
+  --gold:     #c9a84c;
+  --gold-dim: rgba(201,168,76,0.10);
+  --gold-glow:rgba(201,168,76,0.25);
+  --alpha-c:  #5b9cf6;
+  --alpha-dim:rgba(91,156,246,0.08);
+  --beta-c:   #e86f6f;
+  --beta-dim: rgba(232,111,111,0.08);
+  --mod-c:    #6fcf97;
+  --mod-dim:  rgba(111,207,151,0.08);
+  --guided-c: #b88af0;
+  --guided-dim:rgba(184,138,240,0.08);
+  --warn:     #f0a04a;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Source Serif 4', serif;
+  font-weight: 300;
+  font-size: 15px;
+  line-height: 1.7;
+  min-height: 100vh;
+}
+
+/* Subtle top-bar scanner line */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  z-index: 100;
+  opacity: 0.6;
+}
+
+/* Grid texture */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 60px 60px;
+  opacity: 0.18;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 36px 28px 80px;
+}
+
+/* ── HEADER ── */
+.header {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  margin-bottom: 8px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line2);
+}
+
+.header-title {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+  color: var(--text);
+}
+
+.header-title em {
+  font-style: italic;
+  color: var(--gold);
+}
+
+.header-sub {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-top: 4px;
+}
+
+.header-right {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.live-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1px;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mod-c);
+  box-shadow: 0 0 6px var(--mod-c);
+  animation: blink 2.4s ease-in-out infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+/* ── SCENE SELECTOR (MODE) ── */
+.section-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.section-label::after { content:''; flex:1; height:1px; background:var(--line); }
+
+.scene-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+@media(max-width:640px){ .scene-grid{ grid-template-columns:repeat(2,1fr); } }
+
+.scene-btn {
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: all 0.18s;
+  text-align: left;
+}
+
+.scene-btn:hover { border-color: var(--gold); background: var(--bg2); }
+
+.scene-btn.active {
+  border-color: var(--gold);
+  background: var(--gold-dim);
+}
+
+.scene-btn .sicon { font-size: 18px; display: block; margin-bottom: 6px; }
+
+.scene-btn .stitle {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0.5px;
+  display: block;
+}
+
+.scene-btn.active .stitle { color: var(--gold); }
+
+.scene-btn .sdesc {
+  font-size: 11px;
+  color: var(--text3);
+  display: block;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+/* ── AGENT MODE ROW ── */
+.agent-mode-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 28px;
+}
+
+.agent-mode-btn {
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all 0.18s;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--text2);
+  text-align: center;
+}
+
+.agent-mode-btn:hover { border-color: var(--line2); color: var(--text); }
+.agent-mode-btn.active { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+
+/* ── ROLE ASSIGNMENT PANEL ── */
+.role-panel {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 12px;
+  margin-bottom: 20px;
+  align-items: start;
+}
+
+.agent-block {
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.agent-block.alpha-block { border-top: 2px solid var(--alpha-c); }
+.agent-block.beta-block  { border-top: 2px solid var(--beta-c); }
+.agent-block.guided-block { border-top: 2px solid var(--guided-c); grid-column: span 3; }
+
+.agent-id {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.alpha-block .agent-id { color: var(--alpha-c); }
+.beta-block  .agent-id { color: var(--beta-c); }
+.guided-block .agent-id { color: var(--guided-c); }
+
+.agent-id::after { content:''; flex:1; height:1px; background:var(--line); }
+
+.role-select {
+  width: 100%;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  color: var(--text);
+  padding: 9px 10px;
+  border-radius: 5px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.role-select:focus { border-color: var(--gold); }
+
+.auto-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(201,168,76,0.12);
+  border: 1px solid rgba(201,168,76,0.25);
+  border-radius: 4px;
+  padding: 8px 12px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--gold);
+  width: 100%;
+  justify-content: center;
+}
+
+.vs-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: 44px;
+}
+
+.vs-text {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-size: 18px;
+  color: var(--text3);
+}
+
+/* ── INPUT PANEL ── */
+.input-panel {
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+textarea {
+  width: 100%;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  color: var(--text);
+  padding: 13px 15px;
+  border-radius: 6px;
+  font-family: 'Source Serif 4', serif;
+  font-weight: 300;
+  font-size: 14px;
+  line-height: 1.7;
+  resize: vertical;
+  min-height: 90px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+textarea:focus { border-color: var(--gold); }
+textarea::placeholder { color: var(--text3); font-style: italic; }
+
+.chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.chip {
+  padding: 5px 11px;
+  border-radius: 3px;
+  border: 1px solid var(--line2);
+  background: transparent;
+  color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+  letter-spacing: 0.3px;
+}
+
+.chip:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+
+/* ── CONTROLS ── */
+.controls-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 32px;
+  flex-wrap: wrap;
+}
+
+.btn-run {
+  padding: 11px 32px;
+  background: var(--gold);
+  border: none;
+  border-radius: 5px;
+  color: #0d0f14;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+
+.btn-run:hover { background: #dbb85a; box-shadow: 0 4px 16px var(--gold-glow); }
+.btn-run:active { transform: translateY(1px); }
+.btn-run:disabled { opacity: 0.35; cursor: not-allowed; box-shadow: none; transform: none; }
+
+.btn-ghost {
+  padding: 10px 18px;
+  background: transparent;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-ghost:hover { border-color: var(--text3); color: var(--text2); }
+.btn-ghost:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.rounds-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.rounds-field label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: 1px;
+}
+
+.rounds-field select {
+  background: var(--bg1);
+  border: 1px solid var(--line2);
+  color: var(--text2);
+  padding: 7px 10px;
+  border-radius: 4px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+}
+
+.status-bar {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--text3);
+  padding: 8px 0;
+}
+
+/* ── GUIDED FLOW ── */
+.guided-panel {
+  display: none;
+  background: var(--bg1);
+  border: 1px solid rgba(184,138,240,0.25);
+  border-left: 3px solid var(--guided-c);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+.guided-panel.visible { display: block; }
+
+.guided-question {
+  font-style: italic;
+  color: var(--text);
+  margin-bottom: 14px;
+  line-height: 1.8;
+}
+
+.guided-question strong {
+  font-style: normal;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--guided-c);
+  display: block;
+  margin-bottom: 6px;
+}
+
+.guided-options {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.guided-opt {
+  padding: 10px 14px;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  color: var(--text2);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-align: left;
+}
+
+.guided-opt:hover { border-color: var(--guided-c); color: var(--text); background: var(--guided-dim); }
+.guided-opt.selected { border-color: var(--guided-c); color: var(--guided-c); background: var(--guided-dim); }
+
+.guided-free-input {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.guided-free-input input {
+  flex: 1;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  color: var(--text);
+  padding: 9px 12px;
+  border-radius: 5px;
+  font-family: 'Source Serif 4', serif;
+  font-size: 13px;
+  outline: none;
+}
+
+.guided-free-input input:focus { border-color: var(--guided-c); }
+
+.guided-free-input button {
+  padding: 9px 16px;
+  background: var(--guided-dim);
+  border: 1px solid rgba(184,138,240,0.3);
+  border-radius: 5px;
+  color: var(--guided-c);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.guided-free-input button:hover { background: rgba(184,138,240,0.15); }
+
+/* ── DEBATE ARENA ── */
+.arena { display: flex; flex-direction: column; gap: 0; }
+
+/* Separator between rounds */
+.round-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 28px 0 20px;
+  animation: fadeIn 0.3s ease;
+}
+
+.round-divider span {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+.round-divider::before,
+.round-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* Message cards */
+.msg-card {
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 20px 22px;
+  margin-bottom: 10px;
+  animation: fadeIn 0.35s ease;
+  position: relative;
+}
+
+.msg-card.alpha-card {
+  border-left: 3px solid var(--alpha-c);
+  background: var(--alpha-dim);
+}
+
+.msg-card.beta-card {
+  border-left: 3px solid var(--beta-c);
+  background: var(--beta-dim);
+}
+
+.msg-card.mod-card {
+  border-left: 3px solid var(--mod-c);
+  background: var(--mod-dim);
+}
+
+.msg-card.guided-card {
+  border-left: 3px solid var(--guided-c);
+  background: var(--guided-dim);
+}
+
+.msg-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.msg-agent {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.alpha-card .msg-agent { color: var(--alpha-c); }
+.beta-card  .msg-agent { color: var(--beta-c); }
+.mod-card   .msg-agent { color: var(--mod-c); }
+.guided-card .msg-agent { color: var(--guided-c); }
+
+.msg-role-tag {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  padding: 2px 8px;
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+}
+
+.msg-body {
+  color: var(--text);
+  line-height: 1.8;
+}
+
+.msg-body p { margin-bottom: 10px; }
+.msg-body p:last-child { margin-bottom: 0; }
+
+/* Synthesis / summary */
+.synthesis-block {
+  background: var(--bg1);
+  border: 1px solid var(--line2);
+  border-top: 2px solid var(--gold);
+  border-radius: 8px;
+  padding: 22px;
+  margin-top: 24px;
+  animation: fadeIn 0.4s ease;
+}
+
+.synthesis-title {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-size: 16px;
+  color: var(--gold);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.synthesis-title::after { content:''; flex:1; height:1px; background: var(--line); }
+
+.synthesis-section {
+  margin-bottom: 16px;
+}
+
+.synthesis-section h4 {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 8px;
+}
+
+.synthesis-section p { color: var(--text2); font-size: 14px; line-height: 1.7; }
+
+/* Loading skeleton */
+.skeleton-card {
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 20px 22px;
+  margin-bottom: 10px;
+  overflow: hidden;
+  position: relative;
+}
+
+.skeleton-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.025) 50%, transparent 100%);
+  animation: sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes sweep { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
+
+.skel-line {
+  height: 10px;
+  background: var(--line2);
+  border-radius: 3px;
+  margin-bottom: 9px;
+}
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 80px 20px;
+  color: var(--text3);
+}
+
+.empty-state .empty-glyph {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-size: 56px;
+  margin-bottom: 16px;
+  opacity: 0.25;
+  display: block;
+}
+
+.empty-state p {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  opacity: 0.5;
+}
+
+/* ── GUIDED MODE SPECIAL ── */
+.guided-notice {
+  background: var(--guided-dim);
+  border: 1px solid rgba(184,138,240,0.2);
+  border-radius: 6px;
+  padding: 11px 14px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  color: var(--guided-c);
+  margin-bottom: 16px;
+  display: none;
+}
+
+.guided-notice.visible { display: block; }
+
+/* scrollbar */
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 2px; }
+
+/* ── PROGRESS BAR ── */
+.progress-wrap {
+  margin-bottom: 6px;
+  display: none;
+}
+.progress-wrap.visible { display: block; }
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+  margin-bottom: 5px;
+}
+.progress-track {
+  height: 3px;
+  background: var(--line2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), #e8c96a);
+  border-radius: 2px;
+  width: 0%;
+  transition: width 0.4s ease;
+}
+.progress-step {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  color: var(--gold);
+  margin-top: 5px;
+  min-height: 14px;
+}
+.timer-text {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  color: var(--text3);
+}
+
+/* ── USER INTERJECT ── */
+.interject-panel {
+  background: var(--bg1);
+  border: 1px solid var(--line2);
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+  padding: 16px 18px;
+  margin: 14px 0;
+  animation: fadeIn 0.3s ease;
+  display: none;
+}
+.interject-panel.visible { display: block; }
+.interject-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.interject-row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.interject-row textarea {
+  flex: 1;
+  min-height: 60px;
+  font-size: 13px;
+}
+.interject-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.btn-interject {
+  padding: 9px 14px;
+  background: var(--gold-dim);
+  border: 1px solid rgba(201,168,76,0.3);
+  border-radius: 5px;
+  color: var(--gold);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.btn-interject:hover { background: rgba(201,168,76,0.2); }
+.btn-skip {
+  padding: 9px 14px;
+  background: transparent;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  color: var(--text3);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-skip:hover { color: var(--text2); border-color: var(--text3); }
+
+/* user message card */
+.msg-card.user-card {
+  border-left: 3px solid var(--gold);
+  background: var(--gold-dim);
+}
+.user-card .msg-agent { color: var(--gold); }
+
+/* factcheck card */
+.msg-card.fact-card {
+  border-left: 3px solid #4ecdc4;
+  background: rgba(78,205,196,0.06);
+}
+.fact-card .msg-agent { color: #4ecdc4; }
+
+.fact-verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  margin-right: 6px;
+}
+.verdict-valid   { background: rgba(45,206,122,0.15); color: #2dce7a; border: 1px solid rgba(45,206,122,0.3); }
+.verdict-partial { background: rgba(240,160,74,0.15);  color: var(--warn); border: 1px solid rgba(240,160,74,0.3); }
+.verdict-sophism { background: rgba(232,111,111,0.15); color: var(--beta-c); border: 1px solid rgba(232,111,111,0.3); }
+.verdict-unknown { background: rgba(139,147,170,0.15); color: var(--text2); border: 1px solid rgba(139,147,170,0.2); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div>
+      <div class="header-title">RTIS <em>Dialectic</em> Engine</div>
+      <div class="header-sub">Recursive Trait Inheritance System · Research Debate Tool</div>
+    </div>
+    <div class="header-right">
+      <div class="live-indicator">
+        <div class="live-dot"></div>
+        <span>SYSTEM ONLINE</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCENE / MODE -->
+  <div class="section-label" style="margin-top:28px">討論情境</div>
+  <div class="scene-grid">
+    <button class="scene-btn active" data-scene="debate">
+      <span class="sicon">⚔</span>
+      <span class="stitle">辯論對決</span>
+      <span class="sdesc">兩 AI 針鋒相對，互相反駁</span>
+    </button>
+    <button class="scene-btn" data-scene="brainstorm">
+      <span class="sicon">◈</span>
+      <span class="stitle">腦力激盪</span>
+      <span class="sdesc">延伸發想，探索可能性</span>
+    </button>
+    <button class="scene-btn" data-scene="paper">
+      <span class="sicon">§</span>
+      <span class="stitle">論文強化</span>
+      <span class="sdesc">找漏洞、補論點、提升嚴謹度</span>
+    </button>
+    <button class="scene-btn" data-scene="arch">
+      <span class="sicon">⬡</span>
+      <span class="stitle">架構設計</span>
+      <span class="sdesc">技術方案的取捨與討論</span>
+    </button>
+    <button class="scene-btn" data-scene="defense">
+      <span class="sicon">◎</span>
+      <span class="stitle">答辯演練</span>
+      <span class="sdesc">模擬口頭報告問答壓力</span>
+    </button>
+    <button class="scene-btn" data-scene="verify">
+      <span class="sicon">✓</span>
+      <span class="stitle">正確性查核</span>
+      <span class="sdesc">AI 互相核對邏輯與事實</span>
+    </button>
+  </div>
+
+  <!-- AGENT MODE -->
+  <div class="section-label">AI 立場設定</div>
+  <div class="agent-mode-row">
+    <button class="agent-mode-btn active" data-amode="manual">
+      ☰ 手動指定角色
+    </button>
+    <button class="agent-mode-btn" data-amode="free">
+      ⚡ 自由辯論（AI 自選立場）
+    </button>
+    <button class="agent-mode-btn" data-amode="guided">
+      ⟳ AI 引導確認你的立場
+    </button>
+  </div>
+
+  <!-- ROLE PANEL (manual) -->
+  <div id="manual-panel">
+    <div class="role-panel">
+      <div class="agent-block alpha-block">
+        <div class="agent-id">Alpha Agent</div>
+        <select class="role-select" id="alpha-role">
+          <option value="skeptic">🚫 批判者 — 質疑假設、找漏洞</option>
+          <option value="biologist">🧬 生物學家 — 從生物真實性評估</option>
+          <option value="cs">💻 CS 研究員 — 演算法/技術角度</option>
+          <option value="game">🎮 遊戲設計師 — 可玩性與創意</option>
+          <option value="optimist">✦ 擁護者 — 探索潛力</option>
+          <option value="cog_reviewer">📋 CoG 審稿委員 — 學術嚴謹性</option>
+          <option value="professor">⊕ 指導教授 — 蘇格拉底式引導</option>
+          <option value="philosopher">♦ 哲學家 — 本體論與認識論</option>
+        </select>
+      </div>
+      <div class="vs-col"><span class="vs-text">vs</span></div>
+      <div class="agent-block beta-block">
+        <div class="agent-id">Beta Agent</div>
+        <select class="role-select" id="beta-role">
+          <option value="optimist">✦ 擁護者 — 探索潛力</option>
+          <option value="skeptic">🚫 批判者 — 質疑假設、找漏洞</option>
+          <option value="cs">💻 CS 研究員 — 演算法/技術角度</option>
+          <option value="biologist">🧬 生物學家 — 從生物真實性評估</option>
+          <option value="game">🎮 遊戲設計師 — 可玩性與創意</option>
+          <option value="cog_reviewer">📋 CoG 審稿委員 — 學術嚴謹性</option>
+          <option value="professor">⊕ 指導教授 — 蘇格拉底式引導</option>
+          <option value="philosopher">♦ 哲學家 — 本體論與認識論</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- FREE MODE NOTICE -->
+  <div id="free-panel" style="display:none">
+    <div class="agent-block" style="border-top:2px solid var(--gold); margin-bottom:20px;">
+      <div class="agent-id" style="color:var(--gold)">自由辯論模式</div>
+      <div class="auto-badge">⚡ AI 將根據你的主題和情境，自動決定最具衝突性的兩個立場，展開真實辯論</div>
+    </div>
+  </div>
+
+  <!-- GUIDED MODE PANEL -->
+  <div id="guided-panel-wrapper" style="display:none">
+    <div class="agent-block" style="border-top:2px solid var(--guided-c); margin-bottom:16px;">
+      <div class="agent-id" style="color:var(--guided-c)">AI 引導確認立場</div>
+      <p style="font-size:13px; color:var(--text2); line-height:1.7;">
+        AI 會先針對你的想法提出 2–3 個問題，幫助你釐清和強化你的立場，再開始辯論。<br>
+        <span style="color:var(--text3); font-family:'IBM Plex Mono',monospace; font-size:11px;">輸入主題後，按「開始引導」</span>
+      </p>
+    </div>
+  </div>
+
+  <!-- GUIDED Q&A live panel -->
+  <div class="guided-panel" id="guided-qa-panel"></div>
+
+  <!-- INPUT -->
+  <div class="section-label">主題輸入</div>
+  <div class="input-panel">
+    <textarea id="topic-input" rows="3"
+      placeholder="輸入你想討論的 RTIS 問題、想法、或設計決策...&#10;例如：PCE 用 Jaccard 相似度是否足夠？Layer 1.5 如何定義才能最大化 emergent behavior？"></textarea>
+    <div class="chips-row">
+      <button class="chip" data-t="PCE 用 Jaccard 相似度做 trait 語意匹配，這個選擇有哪些根本性的限制？有沒有更好的替代方案？">PCE / Jaccard 限制</button>
+      <button class="chip" data-t="RTIS Critic 評分 3/10，什麼樣的實驗設計才能在 CoG 2026 截止前顯著提升評分？">CoG 論文補強</button>
+      <button class="chip" data-t="Emergent morphological structure（佛光形態）作為論文 contribution，需要什麼樣的實驗才能說服審稿人這是真正的 emergent behavior 而非 engineered outcome？">Emergent Structure 驗證</button>
+      <button class="chip" data-t="LLM-guided mutation 的核心 contribution 是什麼？如何量化 LLM 決策與隨機突變相比的優越性？">LLM Mutation 貢獻量化</button>
+      <button class="chip" data-t="從 information model 到真正 topologically-connected 3D mesh，RTIS 最可行的技術路徑是什麼？Shap-E、mesh template deformation、還是別的？">3D Mesh 生成路徑</button>
+      <button class="chip" data-t="Layer 1.5 Cell Recipe 應該如何設計，才能在最大化隨機性和 emergent behavior 的同時，保持生物形態的合理性和論文的可驗證性？">Cell Recipe 設計原則</button>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls-row">
+    <button class="btn-run" id="start-btn">INITIATE</button>
+    <button class="btn-ghost" id="continue-btn" style="display:none">NEXT ROUND →</button>
+    <button class="btn-ghost" id="export-btn" style="display:none">↓ 匯出 MD</button>
+    <button class="btn-ghost" id="finish-btn" style="display:none">■ 結束並總結</button>
+    <button class="btn-ghost" id="clear-btn">CLEAR</button>
+    <div class="rounds-field">
+      <label>ROUNDS</label>
+      <select id="rounds-sel">
+        <option value="1">01</option>
+        <option value="2" selected>02</option>
+        <option value="3">03</option>
+        <option value="4">04</option>
+        <option value="99">∞ 無限</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- PROGRESS BAR -->
+  <div class="progress-wrap" id="progress-wrap">
+    <div class="progress-header">
+      <span class="progress-step" id="progress-step">—</span>
+      <span class="timer-text" id="timer-text"></span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+  </div>
+
+  <div class="status-bar" id="status-bar">— 就緒</div>
+
+  <!-- USER INTERJECT PANEL -->
+  <div class="interject-panel" id="interject-panel">
+    <div class="interject-label">✎ 你的插話 · 影響下一輪辯論方向</div>
+    <div class="interject-row">
+      <textarea id="interject-input" placeholder="補充你的觀點、糾正某方的說法、或丟出新問題...&#10;例如：Alpha 忽略了 fallback 機制已有設計，Beta 請就此反駁。"></textarea>
+      <div class="interject-actions">
+        <button class="btn-interject" id="interject-submit">插話並繼續</button>
+        <button class="btn-skip" id="interject-skip">跳過，直接繼續</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ARENA -->
+  <div class="arena" id="arena">
+    <div class="empty-state">
+      <span class="empty-glyph">⚔</span>
+      <p>Awaiting debate initiation</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// RTIS Context
+// ═══════════════════════════════════════════════════
+const RTIS_CTX = `
+【RTIS 系統背景】
+RTIS（Recursive Trait Inheritance System）是由台灣 NKUST 二年級學生 HongChenHe 開發的 AI 驅動生物形態生成與演化框架，目標投稿 IEEE CoG 2026。
+
+核心架構（6層）：
+- Layer 0 輸入層：外部 .obj/.glb 模型 或 Preset（Spider/Jellyfish/Crab/Serpent）
+- Layer 1 遺傳層：Genome + GeneModule，機率性 develop() → BodyGraph
+- Layer 1.5 Cell Recipe：細胞配方，定義組織屬性，目標最大化隨機性與 emergent behavior
+- Layer 2 結構層：Trait 有向圖（無固定解剖層次）
+- Layer 3 語意層（Ontology）：多層 tag（cell/organ/part/game_stat/element，可動態擴展）
+- Layer 4 形體層（Morphology）：shape/scale/color/roughness/emissive/rigidity/sharpness
+- Layer 5 渲染層：Three.js 3D viewer（親代A | 親代B | AI 子代）
+
+核心技術貢獻：
+1. Trait-based encoding：無固定解剖結構的遺傳單位
+2. PCE（Part Correspondence Engine）：Jaccard 語意相似度做跨個體 trait 匹配
+3. PCE vs Random 實驗：10 seeds × 10 代，PCE 標準差更小（更穩定）
+4. LLM-guided mutation：Claude API 決定突變（micro/medium/major）+ morphology 數值
+5. 新候選：Emergent morphological structure（energy_cell 高比例自發觸發光環形態）
+
+論文現狀：
+- Critic 評分：3/10（Strong Reject）
+- 主要弱點：實驗規模小、缺統計顯著性、PCE 100% 匹配率需解釋 fallback 機制
+- 目標：IEEE CoG 2026
+
+工具：Python + Flask + Three.js + Shap-E + Trimesh + Claude API
+`;
+
+// ═══════════════════════════════════════════════════
+// Role / Scene / AgentMode configs
+// ═══════════════════════════════════════════════════
+const ROLES = {
+  skeptic:      { label:'批判者',       emoji:'🚫', prompt:'你是一個嚴苛的批判者。你的工作是找出每一個假設的漏洞，質疑方法論的選擇，挑戰論文貢獻的新穎性。你的批評必須具體且有根據，不是空洞的否定——要說清楚為什麼這是根本性問題，以及如果不解決會導致什麼後果。' },
+  biologist:    { label:'生物學家',     emoji:'🧬', prompt:'你是演化生物學與計算生物學專家。從生物真實性評估 RTIS：它的設計是否符合真實演化機制？哪些部分是合理的抽象，哪些是不當簡化？如何從生物學汲取靈感來改進系統？引用具體的生物學概念（如 phenotypic plasticity、genotype-phenotype mapping、developmental canalization）。' },
+  cs:           { label:'CS 研究員',    emoji:'💻', prompt:'你是人工生命（ALife）和程序生成領域的計算機科學研究員。從技術深度評估 RTIS：演算法複雜度、可擴展性、Jaccard 相似度作為語意距離的理論依據、與 NEAT/HyperNEAT/Lindenmayer systems 等現有方法的差異。要具體，要引用相關文獻的概念。' },
+  game:         { label:'遊戲設計師',   emoji:'🎮', prompt:'你是有深厚 PCG（Procedural Content Generation）經驗的遊戲設計師。評估 RTIS 在遊戲應用的可行性：生成結果的多樣性與趣味性、玩家感知到的差異是否有意義、如何設計可玩的演化系統而不只是技術展示。從設計目標而非技術指標思考。' },
+  optimist:     { label:'擁護者',       emoji:'✦',  prompt:'你是充滿熱情的研究擁護者和創意思考者。積極挖掘 RTIS 最有潛力的方向，找出最具說服力的論文貢獻角度，提出大膽但有根據的擴展可能性。你的樂觀必須有具體支撐——每個論點都要解釋為什麼這個方向有價值。' },
+  cog_reviewer: { label:'CoG 審稿委員', emoji:'📋', prompt:'你是 IEEE CoG 2026 程序委員會成員，有豐富的 AI 與遊戲相關論文審稿經驗。從學術角度嚴格評估：論文的 novelty 是否足夠？實驗設計是否可重現？與 related work 的差異是否清晰？統計方法是否可靠？給出具體、有建設性的改進建議，就像真正的 review comments。' },
+  professor:    { label:'指導教授',     emoji:'⊕',  prompt:'你是 AI/ALife 研究領域的指導教授。用蘇格拉底式提問引導深層思考——不要直接給答案，而是提出問題迫使研究者思考自己設計的本質。揭示潛藏假設，引導重新定義問題框架。同時，適時指出哪些方向最有可能產生真正的學術貢獻。' },
+  philosopher:  { label:'哲學家',       emoji:'♦',  prompt:'你是科學哲學家，專注於人工智慧與生命科學的本體論問題。從哲學角度挑戰 RTIS 的基本前提：什麼是"生物形體"的本質？RTIS 的 trait 抽象是否捕捉到了生命系統的核心特質？"演化"在計算模擬中的意義是什麼？引用相關哲學思想（如 Aristotle 的 form/matter、Kant 的 teleology 等）。' },
+};
+
+const SCENES = {
+  debate:     { label:'辯論對決',   instruction:'進行真正的辯論。你必須直接回應對方的具體論點，找出邏輯漏洞，提出有力反駁。每一輪都要讓衝突升級，不要迴避核心分歧。辯論應該有真實的交鋒感，觀點必須對立。' },
+  brainstorm: { label:'腦力激盪',   instruction:'建設性腦力激盪。在對方想法的基礎上延伸，提出新的可能性和解決方案。鼓勵創意跳躍，但每個想法都要有具體的實施路徑，不是空想。兩人要像拼圖一樣把想法組合起來。' },
+  paper:      { label:'論文強化',   instruction:'嚴格審查論文貢獻。分析每個 contribution 的 novelty、可驗證性、和學術影響力。找出哪些論點在審稿時會被攻擊，並提出具體的強化方案。最終目標是讓論文從 3/10 升到 accept。' },
+  arch:       { label:'架構設計',   instruction:'深入討論系統架構決策。分析每個設計選擇的理由、替代方案、潛在瓶頸、和擴展限制。要具體討論技術取捨（trade-offs），不要停留在高層次描述。' },
+  defense:    { label:'答辯演練',   instruction:'模擬口頭報告問答環節。Alpha 扮演提問的委員，Beta 幫助準備答案。問題要有真實壓力感：涵蓋方法論挑戰、與 related work 的比較、實驗局限性、以及研究影響力的質疑。' },
+  verify:     { label:'正確性查核', instruction:'互相核對邏輯與事實。一方提出陳述，另一方嚴格檢查：定義是否精確？推理是否嚴謹？例子是否準確？有沒有前提假設沒有被明確說明？目標是消除論文中可能被挑戰的錯誤或不精確表述。' },
+};
+
+// ═══════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════
+let scene = 'debate';
+let agentMode = 'manual';
+let currentRound = 0;
+let totalRounds = 2;
+let isRunning = false;
+let history = [];
+let topic = '';
+let guidedAnswers = {};
+let guidedStep = 0;
+let guidedQuestions = [];
+let guidedActive = false;
+let autoAlphaRole = '';
+let autoBetaRole = '';
+let userInterjectText = '';
+let timerInterval = null;
+let timerStart = 0;
+
+// ═══════════════════════════════════════════════════
+// UI bindings
+// ═══════════════════════════════════════════════════
+document.querySelectorAll('.scene-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.scene-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    scene = b.dataset.scene;
+  });
+});
+
+document.querySelectorAll('.agent-mode-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.agent-mode-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    agentMode = b.dataset.amode;
+    document.getElementById('manual-panel').style.display = agentMode === 'manual' ? '' : 'none';
+    document.getElementById('free-panel').style.display = agentMode === 'free' ? '' : 'none';
+    document.getElementById('guided-panel-wrapper').style.display = agentMode === 'guided' ? '' : 'none';
+    const startBtn = document.getElementById('start-btn');
+    startBtn.textContent = agentMode === 'guided' ? 'START GUIDE' : 'INITIATE';
+  });
+});
+
+document.querySelectorAll('.chip').forEach(c => {
+  c.addEventListener('click', () => {
+    document.getElementById('topic-input').value = c.dataset.t;
+  });
+});
+
+function exportMarkdown() {
+  if (history.length === 0) return;
+
+  const aRole = agentMode === 'manual' ? document.getElementById('alpha-role').value : autoAlphaRole;
+  const bRole = agentMode === 'manual' ? document.getElementById('beta-role').value : autoBetaRole;
+  const sceneName = SCENES[scene]?.label || scene;
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const timeStr = `${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+
+  let md = `# RTIS Dialectic Engine — 辯論記錄\n\n`;
+  md += `- **日期：** ${dateStr} ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}\n`;
+  md += `- **情境：** ${sceneName}\n`;
+  md += `- **Alpha：** ${ROLES[aRole]?.label || aRole}\n`;
+  md += `- **Beta：** ${ROLES[bRole]?.label || bRole}\n`;
+  md += `- **主題：** ${topic}\n\n`;
+  md += `---\n\n`;
+
+  // Rebuild from history array — every entry in order
+  let roundNum = 0;
+  let i = 0;
+  while (i < history.length) {
+    const h = history[i];
+
+    if (h.who === 'alpha') {
+      roundNum++;
+      md += `## Round ${String(roundNum).padStart(2,'0')}\n\n`;
+      md += `### 🔵 Alpha · ${ROLES[aRole]?.label || aRole}\n\n${h.text}\n\n`;
+      i++;
+      // Next should be beta
+      if (i < history.length && history[i].who === 'beta') {
+        md += `### 🔴 Beta · ${ROLES[bRole]?.label || bRole}\n\n${history[i].text}\n\n`;
+        i++;
+      }
+      // Grab fact-check from DOM for this round
+      const factCards = document.querySelectorAll('.fact-card');
+      const fc = factCards[roundNum - 1];
+      if (fc) {
+        md += `### ◈ 事實查核員\n\n`;
+        fc.querySelectorAll('.msg-body p').forEach(p => {
+          const text = p.innerText.trim();
+          if (text) md += `${text}\n\n`;
+        });
+      }
+      md += `---\n\n`;
+    } else if (h.who === 'user') {
+      md += `### ✎ 你的插話\n\n${h.text}\n\n---\n\n`;
+      i++;
+    } else {
+      i++;
+    }
+  }
+
+  // Synthesis — extract full content from DOM
+  const synthEl = document.querySelector('.synthesis-block');
+  if (synthEl) {
+    md += `## Synthesis · 討論總結\n\n`;
+    synthEl.querySelectorAll('.synthesis-section').forEach(sec => {
+      const h4 = sec.querySelector('h4');
+      if (h4) md += `### ${h4.textContent.trim()}\n\n`;
+      sec.querySelectorAll('p').forEach(p => {
+        const t = p.textContent.trim();
+        if (t) md += `${t}\n\n`;
+      });
+    });
+    // Verdict block
+    const verdictBlock = synthEl.querySelector('[style*="gold-dim"]') ||
+                         synthEl.querySelector('[style*="gold"]');
+    if (verdictBlock) {
+      const vp = verdictBlock.querySelector('p');
+      if (vp) md += `### Verdict\n\n> ${vp.textContent.trim()}\n\n`;
+    }
+  }
+
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `RTIS_debate_${dateStr}_${timeStr}.md`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function showExportBtn() {
+  document.getElementById('export-btn').style.display = 'inline-block';
+}
+
+document.getElementById('start-btn').addEventListener('click', handleStart);
+document.getElementById('continue-btn').addEventListener('click', handleContinue);
+document.getElementById('clear-btn').addEventListener('click', () => clearAll(true));
+document.getElementById('export-btn').addEventListener('click', exportMarkdown);
+document.getElementById('finish-btn').addEventListener('click', handleFinish);
+document.getElementById('interject-submit').addEventListener('click', () => {
+  userInterjectText = document.getElementById('interject-input').value.trim();
+  hideInterjectPanel();
+  proceedNextRound();
+});
+document.getElementById('interject-skip').addEventListener('click', () => {
+  userInterjectText = '';
+  hideInterjectPanel();
+  proceedNextRound();
+});
+
+// ═══════════════════════════════════════════════════
+// API
+// ═══════════════════════════════════════════════════
+async function callClaude(system, messages) {
+  const res = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system,
+      messages,
+    })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data.text;
+}
+
+// ── Progress bar ──
+function startProgress(label) {
+  const wrap = document.getElementById('progress-wrap');
+  wrap.classList.add('visible');
+  setProgressStep(label, 0);
+  timerStart = Date.now();
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    const s = ((Date.now() - timerStart) / 1000).toFixed(1);
+    document.getElementById('timer-text').textContent = s + 's';
+  }, 100);
+}
+
+function setProgressStep(label, pct) {
+  document.getElementById('progress-step').textContent = label;
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function stopProgress() {
+  clearInterval(timerInterval);
+  document.getElementById('progress-fill').style.width = '100%';
+  setTimeout(() => {
+    document.getElementById('progress-wrap').classList.remove('visible');
+    document.getElementById('progress-fill').style.width = '0%';
+    document.getElementById('timer-text').textContent = '';
+  }, 600);
+}
+
+// ── Interject panel ──
+function showInterjectPanel() {
+  document.getElementById('interject-input').value = '';
+  document.getElementById('interject-panel').classList.add('visible');
+  document.getElementById('interject-panel').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function hideInterjectPanel() {
+  document.getElementById('interject-panel').classList.remove('visible');
+}
+
+let _pendingRoundArgs = null;
+
+function proceedNextRound() {
+  if (!_pendingRoundArgs) return;
+  const [roundNum, aRole, bRole] = _pendingRoundArgs;
+  _pendingRoundArgs = null;
+  setRunning(true);
+
+  // Render user interject card if any
+  if (userInterjectText) {
+    const arena = document.getElementById('arena');
+    const card = document.createElement('div');
+    card.className = 'msg-card user-card';
+    card.style.animation = 'fadeIn 0.3s ease';
+    card.innerHTML = `
+      <div class="msg-meta"><span class="msg-agent">✎ YOU · 插話</span></div>
+      <div class="msg-body">${fmtText(userInterjectText)}</div>
+    `;
+    arena.appendChild(card);
+    history.push({ who: 'user', text: userInterjectText });
+  }
+  runRound(roundNum, aRole, bRole);
+}
+
+// ── Fact-checker ──
+async function runFactCheck(aRole, bRole, alphaText, betaText) {
+  setProgressStep('事實查核員分析中...', 85);
+  try {
+    const raw = await callClaude(
+      `${RTIS_CTX}
+你是一個嚴格中立的事實查核員兼詭辯偵測專家，專注於 AI、ALife、和學術論文領域。
+你的工作是分析兩位辯論者的發言，逐一判斷：
+1. 事實準確性：陳述是否符合已知知識？
+2. 邏輯謬誤：是否有詭辯手法（稻草人、滑坡、訴諸權威、循環論證等）？
+3. 整體可信度評估
+
+請嚴格以 JSON 回應：
+{
+  "alpha_check": {"verdict":"valid/partial/sophism/unknown","issues":["問題1"],"note":"簡短評語"},
+  "beta_check":  {"verdict":"valid/partial/sophism/unknown","issues":["問題1"],"note":"簡短評語"},
+  "overall": "對研究者最重要的一句提醒"
+}
+valid=基本正確, partial=部分有問題, sophism=存在詭辯/謬誤, unknown=無法核實
+不要輸出其他文字。`,
+      [{ role: 'user', content: `Alpha(${ROLES[aRole]?.label})說：\n${alphaText}\n\nBeta(${ROLES[bRole]?.label})說：\n${betaText}` }]
+    );
+    const clean = raw.replace(/```json|```/g, '').trim();
+    return JSON.parse(clean);
+  } catch { return null; }
+}
+
+function renderFactCheck(fc, aRole, bRole) {
+  if (!fc) return;
+  const arena = document.getElementById('arena');
+  const verdictTag = (v) => {
+    const map = {
+      valid:   ['verdict-valid',   '✓ 基本正確'],
+      partial: ['verdict-partial', '⚠ 部分有問題'],
+      sophism: ['verdict-sophism', '✗ 詭辯/謬誤'],
+      unknown: ['verdict-unknown', '? 無法核實'],
+    };
+    const [cls, label] = map[v] || map.unknown;
+    return `<span class="fact-verdict ${cls}">${label}</span>`;
+  };
+
+  const card = document.createElement('div');
+  card.className = 'msg-card fact-card';
+  card.innerHTML = `
+    <div class="msg-meta">
+      <span class="msg-agent">◈ FACT-CHECKER · 事實查核</span>
+    </div>
+    <div class="msg-body">
+      <p style="margin-bottom:10px">
+        ${verdictTag(fc.alpha_check?.verdict)}
+        <strong style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--alpha-c)">Alpha · ${ROLES[aRole]?.label}</strong>
+        — ${fc.alpha_check?.note || ''}
+        ${fc.alpha_check?.issues?.length ? '<br><span style="color:var(--text3);font-size:12px;font-family:\'IBM Plex Mono\',monospace">⚑ ' + fc.alpha_check.issues.join('；') + '</span>' : ''}
+      </p>
+      <p style="margin-bottom:12px">
+        ${verdictTag(fc.beta_check?.verdict)}
+        <strong style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--beta-c)">Beta · ${ROLES[bRole]?.label}</strong>
+        — ${fc.beta_check?.note || ''}
+        ${fc.beta_check?.issues?.length ? '<br><span style="color:var(--text3);font-size:12px;font-family:\'IBM Plex Mono\',monospace">⚑ ' + fc.beta_check.issues.join('；') + '</span>' : ''}
+      </p>
+      <p style="font-style:italic;color:var(--text2);border-top:1px solid var(--line);padding-top:10px;font-size:13px">
+        📌 ${fc.overall}
+      </p>
+    </div>
+  `;
+  arena.appendChild(card);
+}
+
+// ═══════════════════════════════════════════════════
+// Guided mode
+// ═══════════════════════════════════════════════════
+async function startGuidedMode() {
+  const t = document.getElementById('topic-input').value.trim();
+  if (!t) return flashInput();
+  topic = t;
+  setStatus('AI 正在分析你的主題並生成引導問題...');
+  setRunning(true);
+  clearArena();
+
+  try {
+    const raw = await callClaude(
+      `${RTIS_CTX}\n你是一個研究引導助理，專門幫助研究者釐清和強化自己的想法。請用繁體中文。
+      你的任務是生成 3 個問題，幫助研究者更清楚地定義他們的立場、假設、和預期。
+      問題要有深度，不是表面的確認，而是能引發思考的探究性問題。
+      請嚴格以 JSON 格式回應，格式：{"questions":[{"q":"問題文字","options":["選項A","選項B","選項C","自由回答"]},...]}
+      每個問題提供 3 個選項 + "自由回答" 選項。不要有任何其他文字。`,
+      [{ role: 'user', content: `研究者的主題：${t}\n討論情境：${SCENES[scene].label}\n請生成 3 個引導問題。` }]
+    );
+    
+    let parsed;
+    try {
+      const clean = raw.replace(/```json|```/g, '').trim();
+      parsed = JSON.parse(clean);
+    } catch {
+      throw new Error('JSON parse failed');
+    }
+
+    guidedQuestions = parsed.questions;
+    guidedAnswers = {};
+    guidedStep = 0;
+    guidedActive = true;
+
+    renderGuidedQuestion(0);
+    setStatus('請回答引導問題，AI 將據此設定辯論立場');
+    setRunning(false);
+  } catch(e) {
+    setStatus('⚠ 引導生成失敗，切換為直接辯論');
+    setRunning(false);
+    agentMode = 'manual';
+    document.querySelector('[data-amode="manual"]').click();
+    await startDebate();
+  }
+}
+
+function renderGuidedQuestion(idx) {
+  const panel = document.getElementById('guided-qa-panel');
+  panel.classList.add('visible');
+  const q = guidedQuestions[idx];
+  const total = guidedQuestions.length;
+
+  panel.innerHTML = `
+    <div class="guided-question">
+      <strong>引導問題 ${idx+1} / ${total}</strong>
+      ${q.q}
+    </div>
+    <div class="guided-options">
+      ${q.options.map(opt => opt === '自由回答'
+        ? `<div class="guided-free-input">
+             <input type="text" placeholder="輸入你的想法..." id="free-answer-${idx}" />
+             <button onclick="submitGuidedAnswer(${idx}, null, true)">確認</button>
+           </div>`
+        : `<button class="guided-opt" onclick="submitGuidedAnswer(${idx}, this)">${opt}</button>`
+      ).join('')}
+    </div>
+  `;
+}
+
+window.submitGuidedAnswer = function(idx, btn, isFree = false) {
+  let answer;
+  if (isFree) {
+    answer = document.getElementById(`free-answer-${idx}`)?.value.trim() || '(未填)';
+  } else {
+    document.querySelectorAll('.guided-opt').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    answer = btn.textContent.trim();
+  }
+
+  guidedAnswers[`q${idx}`] = { q: guidedQuestions[idx].q, a: answer };
+  guidedStep = idx + 1;
+
+  if (guidedStep < guidedQuestions.length) {
+    setTimeout(() => renderGuidedQuestion(guidedStep), 200);
+  } else {
+    // All answered, start debate
+    document.getElementById('guided-qa-panel').classList.remove('visible');
+    document.getElementById('guided-qa-panel').innerHTML = '';
+    runGuidedDebate();
+  }
+};
+
+async function runGuidedDebate() {
+  setRunning(true);
+  setStatus('AI 正在根據你的回答設定辯論框架...');
+
+  const answersText = Object.values(guidedAnswers)
+    .map(({ q, a }) => `Q: ${q}\nA: ${a}`).join('\n\n');
+
+  // Get AI to assign roles and refine topic
+  try {
+    const raw = await callClaude(
+      `${RTIS_CTX}\n根據研究者的回答，決定最有意義的辯論框架。回應 JSON：
+      {"refined_topic":"精化後的討論焦點（1-2句）","alpha_role":"skeptic/biologist/cs/game/optimist/cog_reviewer/professor/philosopher","alpha_stance":"Alpha 的具體立場（1句）","beta_role":"skeptic/biologist/cs/game/optimist/cog_reviewer/professor/philosopher","beta_stance":"Beta 的具體立場（1句）","rationale":"為什麼選這兩個對立立場"}
+      不要輸出其他文字。`,
+      [{ role: 'user', content: `原始主題：${topic}\n情境：${SCENES[scene].label}\n研究者的回答：\n${answersText}` }]
+    );
+    
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const config = JSON.parse(clean);
+
+    autoAlphaRole = config.alpha_role;
+    autoBetaRole = config.beta_role;
+
+    // Show config card
+    const arena = document.getElementById('arena');
+    arena.innerHTML = '';
+    
+    const configCard = document.createElement('div');
+    configCard.className = 'msg-card guided-card';
+    configCard.style.marginBottom = '20px';
+    configCard.innerHTML = `
+      <div class="msg-meta">
+        <span class="msg-agent">引導系統 · 辯論框架已確定</span>
+      </div>
+      <div class="msg-body">
+        <p><strong style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--guided-c);letter-spacing:1px">精化主題</strong><br>${config.refined_topic}</p>
+        <p style="margin-top:14px"><strong style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--alpha-c);letter-spacing:1px">ALPHA · ${ROLES[autoAlphaRole]?.label || autoAlphaRole}</strong><br>${config.alpha_stance}</p>
+        <p style="margin-top:10px"><strong style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--beta-c);letter-spacing:1px">BETA · ${ROLES[autoBetaRole]?.label || autoBetaRole}</strong><br>${config.beta_stance}</p>
+      </div>
+    `;
+    arena.appendChild(configCard);
+
+    // Update topic to refined version
+    topic = config.refined_topic + '\n\n[背景] 研究者的立場：' + answersText;
+    
+    currentRound = 0;
+    history = [];
+    totalRounds = parseInt(document.getElementById('rounds-sel').value);
+    setRunning(false);
+    await runRound(1, autoAlphaRole, autoBetaRole);
+
+  } catch(e) {
+    setStatus('⚠ 框架設定失敗，使用預設角色');
+    setRunning(false);
+    agentMode = 'manual';
+    await startDebate();
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// Free mode — AI decides roles
+// ═══════════════════════════════════════════════════
+async function startFreeDebate() {
+  const t = document.getElementById('topic-input').value.trim();
+  if (!t) return flashInput();
+  topic = t;
+
+  setRunning(true);
+  setStatus('AI 正在分析主題，決定最具衝突性的兩個立場...');
+  clearArena();
+
+  try {
+    const raw = await callClaude(
+      `${RTIS_CTX}\n你要決定針對這個 RTIS 主題，哪兩個立場的辯論最有學術價值和衝突性。
+      回應嚴格 JSON 格式：{"alpha_role":"役名","beta_role":"役名","alpha_initial_stance":"Alpha的核心主張（1句）","beta_initial_stance":"Beta的核心主張（1句）","conflict_point":"核心衝突點（1句）"}
+      alpha_role 和 beta_role 只能從這些選項選：skeptic, biologist, cs, game, optimist, cog_reviewer, professor, philosopher
+      不要輸出其他文字。`,
+      [{ role: 'user', content: `主題：${t}\n情境：${SCENES[scene].label}` }]
+    );
+    
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const config = JSON.parse(clean);
+    autoAlphaRole = config.alpha_role;
+    autoBetaRole = config.beta_role;
+
+    const arena = document.getElementById('arena');
+    arena.innerHTML = '';
+    const infoCard = document.createElement('div');
+    infoCard.className = 'msg-card mod-card';
+    infoCard.style.marginBottom = '20px';
+    infoCard.innerHTML = `
+      <div class="msg-meta"><span class="msg-agent">系統 · 自由辯論設定</span></div>
+      <div class="msg-body">
+        <p><strong style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--alpha-c);letter-spacing:1px">ALPHA · ${ROLES[autoAlphaRole]?.label}</strong><br>${config.alpha_initial_stance}</p>
+        <p style="margin-top:10px"><strong style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--beta-c);letter-spacing:1px">BETA · ${ROLES[autoBetaRole]?.label}</strong><br>${config.beta_initial_stance}</p>
+        <p style="margin-top:10px;color:var(--text3);font-size:13px">核心衝突：${config.conflict_point}</p>
+      </div>
+    `;
+    arena.appendChild(infoCard);
+
+    currentRound = 0;
+    history = [];
+    totalRounds = parseInt(document.getElementById('rounds-sel').value);
+    setRunning(false);
+    await runRound(1, autoAlphaRole, autoBetaRole);
+  } catch(e) {
+    setStatus('⚠ 自動立場設定失敗，請手動選擇角色');
+    setRunning(false);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// Manual debate start
+// ═══════════════════════════════════════════════════
+async function startDebate() {
+  const t = document.getElementById('topic-input').value.trim();
+  if (!t) return flashInput();
+  topic = t;
+  clearArena();
+  currentRound = 0;
+  history = [];
+  totalRounds = parseInt(document.getElementById('rounds-sel').value);
+  const aRole = document.getElementById('alpha-role').value;
+  const bRole = document.getElementById('beta-role').value;
+  setRunning(true);
+  await runRound(1, aRole, bRole);
+}
+
+// ═══════════════════════════════════════════════════
+// Core debate round
+// ═══════════════════════════════════════════════════
+async function runRound(roundNum, aRole, bRole) {
+  setStatus(`第 ${roundNum}/${totalRounds} 輪 — 生成中...`);
+  startProgress(`Round ${roundNum} · Alpha 思考中...`);
+  showSkeletons();
+
+  const sceneInstr = SCENES[scene].instruction;
+  const base = `${RTIS_CTX}\n\n【辯論情境規則】${sceneInstr}\n\n主題：${topic}\n\n規則：用繁體中文回應，250-380字。直接進入論點，不要自我介紹。語氣要符合你的角色特質。如果有先前輪次，要明確回應對方的具體論點。`;
+
+  let histCtx = '';
+  if (history.length > 0) {
+    histCtx = '\n\n【先前輪次記錄】\n' + history.map(h => {
+      if (h.who === 'user') return `[研究者插話]: ${h.text}`;
+      return `[${h.who === 'alpha' ? 'ALPHA · '+ROLES[aRole]?.label : 'BETA · '+ROLES[bRole]?.label}]:\n${h.text}`;
+    }).join('\n\n---\n\n');
+  }
+
+  // Include user interject in prompt if present
+  const interjectNote = userInterjectText
+    ? `\n\n【研究者插話——請務必回應這個】：${userInterjectText}`
+    : '';
+
+  try {
+    setProgressStep(`Round ${roundNum} · Alpha 生成中...`, 20);
+    const alphaMsg = roundNum === 1
+      ? `請針對這個主題發表你的核心論點，開啟辯論。主題：${topic}${interjectNote}`
+      : `${histCtx}${interjectNote}\n\n請繼續辯論，直接回應 BETA 最後的論點，強化你的立場。`;
+
+    const alphaText = await callClaude(
+      `${base}\n\n你的角色：${ROLES[aRole]?.prompt || ''}`,
+      [{ role: 'user', content: alphaMsg }]
+    );
+    history.push({ who: 'alpha', text: alphaText });
+    userInterjectText = '';
+
+    setProgressStep(`Round ${roundNum} · Beta 生成中...`, 50);
+    const updatedHistCtx = '\n\n【先前輪次記錄】\n' + history.map(h => {
+      if (h.who === 'user') return `[研究者插話]: ${h.text}`;
+      return `[${h.who === 'alpha' ? 'ALPHA · '+ROLES[aRole]?.label : 'BETA · '+ROLES[bRole]?.label}]:\n${h.text}`;
+    }).join('\n\n---\n\n');
+
+    const betaMsg = `${updatedHistCtx}\n\n[ALPHA 最新發言]:\n${alphaText}\n\n請回應 ALPHA 的論點，從你的角色立場提出反駁或延伸。`;
+    const betaText = await callClaude(
+      `${base}\n\n你的角色：${ROLES[bRole]?.prompt || ''}`,
+      [{ role: 'user', content: betaMsg }]
+    );
+    history.push({ who: 'beta', text: betaText });
+
+    setProgressStep(`Round ${roundNum} · 事實查核中...`, 72);
+    const fc = await runFactCheck(aRole, bRole, alphaText, betaText);
+
+    stopProgress();
+    removeSkeletons();
+    renderRound(roundNum, alphaText, betaText, aRole, bRole);
+    renderFactCheck(fc, aRole, bRole);
+
+    currentRound = roundNum;
+
+    // Show export button as soon as there's content
+    if (history.length > 0) showExportBtn();
+
+    if (roundNum >= totalRounds) {
+      await runSynthesis(aRole, bRole);
+    } else {
+      setStatus(`第 ${roundNum} 輪完成`);
+      _pendingRoundArgs = [roundNum + 1, aRole, bRole];
+      showInterjectPanel();
+      document.getElementById('finish-btn').style.display = 'inline-block';
+      document.getElementById('continue-btn').style.display = 'none';
+      setRunning(false);
+    }
+  } catch(e) {
+    stopProgress();
+    removeSkeletons();
+    setStatus(`⚠ 第 ${roundNum} 輪失敗：${e.message}`);
+    setRunning(false);
+  }
+}
+
+async function runSynthesis(aRole, bRole) {
+  setStatus('生成總結分析...');
+  startProgress('Synthesis · 總結生成中...', 0);
+  setProgressStep('Synthesis · 分析所有輪次...', 30);
+  showSkeletons(1);
+  const histText = history.filter(h => h.who !== 'user').map(h =>
+    `[${h.who === 'alpha' ? 'ALPHA·'+ROLES[aRole]?.label : 'BETA·'+ROLES[bRole]?.label}]: ${h.text}`
+  ).join('\n\n');
+
+  try {
+    const raw = await callClaude(
+      `${RTIS_CTX}\n你是中立的研究顧問，負責總結辯論洞見。回應嚴格 JSON：
+      {"alpha_core":["論點1","論點2"],"beta_core":["論點1","論點2"],"consensus":["共識點1","共識點2"],"unresolved":"仍有分歧的核心問題","actions":["具體行動1","具體行動2","具體行動3"],"verdict":"對研究者最重要的一句話（精闢）"}
+      不要輸出其他文字。`,
+      [{ role: 'user', content: `討論記錄：\n${histText}\n\n請生成總結分析。` }]
+    );
+
+    removeSkeletons();
+    let s;
+    try {
+      const clean = raw.replace(/```json|```/g, '').trim();
+      s = JSON.parse(clean);
+    } catch {
+      s = null;
+    }
+    stopProgress();
+
+    const arena = document.getElementById('arena');
+    const synth = document.createElement('div');
+    synth.className = 'synthesis-block';
+    if (s) {
+      synth.innerHTML = `
+        <div class="synthesis-title">Synthesis <span style="font-size:12px;font-style:normal;font-family:'IBM Plex Mono',monospace;letter-spacing:2px;color:var(--text3)">· 討論總結</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+          <div class="synthesis-section">
+            <h4>Alpha 核心論點</h4>
+            ${s.alpha_core.map(p=>`<p>· ${p}</p>`).join('')}
+          </div>
+          <div class="synthesis-section">
+            <h4>Beta 核心論點</h4>
+            ${s.beta_core.map(p=>`<p>· ${p}</p>`).join('')}
+          </div>
+        </div>
+        ${s.consensus.length ? `<div class="synthesis-section"><h4>達成共識</h4>${s.consensus.map(p=>`<p>· ${p}</p>`).join('')}</div>` : ''}
+        <div class="synthesis-section"><h4>核心分歧（尚未解決）</h4><p>${s.unresolved}</p></div>
+        <div class="synthesis-section"><h4>建議行動</h4>${s.actions.map((a,i)=>`<p>${i+1}. ${a}</p>`).join('')}</div>
+        <div style="margin-top:16px;padding:14px;background:var(--gold-dim);border:1px solid var(--gold-glow);border-radius:5px">
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--gold);text-transform:uppercase">Verdict</span>
+          <p style="margin-top:6px;font-style:italic;color:var(--text)">${s.verdict}</p>
+        </div>
+      `;
+    } else {
+      synth.innerHTML = `<div class="synthesis-title">Synthesis</div><p style="color:var(--text2)">${raw}</p>`;
+    }
+    arena.appendChild(synth);
+    synth.scrollIntoView({ behavior:'smooth', block:'start' });
+    setStatus('辯論完成 · 可匯出為 Markdown');
+    document.getElementById('continue-btn').style.display = 'none';
+    document.getElementById('finish-btn').style.display = 'none';
+    showExportBtn();
+    setRunning(false);
+  } catch(e) {
+    removeSkeletons();
+    stopProgress();
+    setStatus('⚠ 總結生成失敗');
+    setRunning(false);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// Render
+// ═══════════════════════════════════════════════════
+function renderRound(n, aText, bText, aRole, bRole) {
+  const arena = document.getElementById('arena');
+  const empty = arena.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  const div = document.createElement('div');
+  div.innerHTML = `
+    <div class="round-divider"><span>Round ${String(n).padStart(2,'0')}</span></div>
+    <div class="msg-card alpha-card">
+      <div class="msg-meta">
+        <span class="msg-agent">Alpha</span>
+        <span class="msg-role-tag">${ROLES[aRole]?.emoji || ''} ${ROLES[aRole]?.label || aRole}</span>
+      </div>
+      <div class="msg-body">${fmtText(aText)}</div>
+    </div>
+    <div class="msg-card beta-card">
+      <div class="msg-meta">
+        <span class="msg-agent">Beta</span>
+        <span class="msg-role-tag">${ROLES[bRole]?.emoji || ''} ${ROLES[bRole]?.label || bRole}</span>
+      </div>
+      <div class="msg-body">${fmtText(bText)}</div>
+    </div>
+  `;
+  arena.appendChild(div);
+  div.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function fmtText(t) {
+  return t.split('\n\n').map(p => `<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
+}
+
+function showSkeletons(n = 2) {
+  const arena = document.getElementById('arena');
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('div');
+    s.className = 'skeleton-card loading-skel';
+    s.innerHTML = `
+      <div class="skel-line" style="width:${30+Math.random()*20}%"></div>
+      <div class="skel-line" style="width:${70+Math.random()*20}%"></div>
+      <div class="skel-line" style="width:${50+Math.random()*30}%"></div>
+      <div class="skel-line" style="width:${60+Math.random()*20}%"></div>
+    `;
+    arena.appendChild(s);
+  }
+}
+
+function removeSkeletons() {
+  document.querySelectorAll('.loading-skel').forEach(el => el.remove());
+}
+
+// ═══════════════════════════════════════════════════
+// Helpers
+// ═══════════════════════════════════════════════════
+function handleStart() {
+  if (isRunning) return;
+  if (agentMode === 'guided') startGuidedMode();
+  else if (agentMode === 'free') startFreeDebate();
+  else startDebate();
+}
+
+function handleFinish() {
+  if (isRunning) return;
+  _pendingRoundArgs = null;
+  hideInterjectPanel();
+  document.getElementById('finish-btn').style.display = 'none';
+  const aRole = agentMode === 'manual' ? document.getElementById('alpha-role').value : (autoAlphaRole || 'skeptic');
+  const bRole = agentMode === 'manual' ? document.getElementById('beta-role').value : (autoBetaRole || 'optimist');
+  setRunning(true);
+  runSynthesis(aRole, bRole);
+}
+
+function handleContinue() {
+  if (isRunning) return;
+  const aRole = agentMode === 'manual' ? document.getElementById('alpha-role').value : (autoAlphaRole || 'skeptic');
+  const bRole = agentMode === 'manual' ? document.getElementById('beta-role').value : (autoBetaRole || 'optimist');
+  document.getElementById('continue-btn').style.display = 'none';
+  _pendingRoundArgs = [currentRound + 1, aRole, bRole];
+  showInterjectPanel();
+}
+
+function clearAll(resetTopic = false) {
+  history = [];
+  currentRound = 0;
+  isRunning = false;
+  guidedActive = false;
+  guidedStep = 0;
+  guidedAnswers = {};
+  autoAlphaRole = '';
+  autoBetaRole = '';
+  userInterjectText = '';
+  _pendingRoundArgs = null;
+  clearInterval(timerInterval);
+  document.getElementById('guided-qa-panel').classList.remove('visible');
+  document.getElementById('guided-qa-panel').innerHTML = '';
+  hideInterjectPanel();
+  if (resetTopic) document.getElementById('topic-input').value = '';
+  document.getElementById('start-btn').disabled = false;
+  document.getElementById('continue-btn').style.display = 'none';
+  document.getElementById('export-btn').style.display = 'none';
+  document.getElementById('finish-btn').style.display = 'none';
+  document.getElementById('progress-wrap').classList.remove('visible');
+  setStatus('— 就緒');
+  clearArena();
+}
+
+function clearArena() {
+  document.getElementById('arena').innerHTML = '<div class="empty-state"><span class="empty-glyph">⚔</span><p>Awaiting debate initiation</p></div>';
+}
+
+function setRunning(v) {
+  isRunning = v;
+  document.getElementById('start-btn').disabled = v;
+}
+
+function setStatus(msg) {
+  document.getElementById('status-bar').textContent = '— ' + msg;
+}
+
+function exportMarkdown() {
+  if (history.length === 0) return;
+
+  const aRole = agentMode === 'manual' ? document.getElementById('alpha-role').value : autoAlphaRole;
+  const bRole = agentMode === 'manual' ? document.getElementById('beta-role').value : autoBetaRole;
+  const sceneName = SCENES[scene]?.label || scene;
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const timeStr = `${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+
+  let md = `# RTIS Dialectic Engine — 辯論記錄\n\n`;
+  md += `- **日期：** ${dateStr} ${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}\n`;
+  md += `- **情境：** ${sceneName}\n`;
+  md += `- **Alpha：** ${ROLES[aRole]?.label || aRole}\n`;
+  md += `- **Beta：** ${ROLES[bRole]?.label || bRole}\n`;
+  md += `- **主題：** ${topic}\n\n`;
+  md += `---\n\n`;
+
+  let round = 0;
+  for (let i = 0; i < history.length; i += 2) {
+    round++;
+    md += `## Round ${String(round).padStart(2,'0')}\n\n`;
+    if (history[i]) {
+      md += `### 🔵 Alpha · ${ROLES[aRole]?.label || aRole}\n\n${history[i].text}\n\n`;
+    }
+    if (history[i+1]) {
+      md += `### 🔴 Beta · ${ROLES[bRole]?.label || bRole}\n\n${history[i+1].text}\n\n`;
+    }
+    md += `---\n\n`;
+  }
+
+  // Try to extract synthesis from DOM
+  const synthEl = document.querySelector('.synthesis-block');
+  if (synthEl) {
+    md += `## Synthesis · 討論總結\n\n`;
+    // Extract text content cleanly
+    const sections = synthEl.querySelectorAll('.synthesis-section');
+    sections.forEach(sec => {
+      const h4 = sec.querySelector('h4');
+      const ps = sec.querySelectorAll('p');
+      if (h4) md += `### ${h4.textContent}\n\n`;
+      ps.forEach(p => { md += `${p.textContent}\n\n`; });
+    });
+    const verdict = synthEl.querySelector('[style*="gold"]');
+    if (verdict) {
+      const vp = verdict.querySelector('p');
+      if (vp) md += `### Verdict\n\n> ${vp.textContent}\n\n`;
+    }
+  }
+
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `RTIS_debate_${dateStr}_${timeStr}.md`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function showExportBtn() {
+  document.getElementById('export-btn').style.display = 'inline-block';
+}
+
+function flashInput() {
+  const ta = document.getElementById('topic-input');
+  ta.style.borderColor = 'var(--beta-c)';
+  ta.focus();
+  setTimeout(() => ta.style.borderColor = '', 1500);
+}
+</script>
+</body>
+</html>
